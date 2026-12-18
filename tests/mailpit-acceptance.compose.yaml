@@ -1,0 +1,15 @@
+services:
+  user:
+    image: kluchnik-user
+    environment:
+      EmailSettings__Address: ""
+      EmailSettings__Password: ""
+      Smtp__Host: mail
+      Smtp__Port: "1025"
+      Smtp__From: no-reply@kluchnik.test
+      Smtp__UseTls: "false"
+      Smtp__Username: ""
+      Smtp__Password: ""
+    ports:
+      - "127.0.0.1:8089:8080"
+

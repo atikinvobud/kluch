@@ -1,0 +1,219 @@
+name: kluchnik
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}
+      FACILITY_DB_PASSWORD: ${FACILITY_DB_PASSWORD:?Set FACILITY_DB_PASSWORD in .env}
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD:?Set CHAT_DB_PASSWORD in .env}
+      SUBSCRIPTION_DB_PASSWORD: ${SUBSCRIPTION_DB_PASSWORD:?Set SUBSCRIPTION_DB_PASSWORD in .env}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./infra/init-postgres.sh:/docker-entrypoint-initdb.d/10-domains.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  mongo:
+    image: mongo:8
+    volumes:
+      - mongo:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ping: 1})"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: kluchnik
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
+    volumes:
+      - rabbit:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  mail:
+    image: axllent/mailpit:v1.27
+  user:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      args:
+        SERVICE: UserService
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      Auth__PublicKey: ${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY in .env}
+      Database__Host: postgres
+      Database__Name: kluchnik_user
+      Database__Password: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}
+      Internal__Key: ${INTERNAL_KEY:?Set INTERNAL_KEY in .env}
+      Internal__Users: http://user:8081
+      Internal__Facilities: http://facility:8081
+      Internal__Subscriptions: http://subscription:8081
+      Internal__Chats: http://chat:8081
+      Mongo__Connection: mongodb://mongo:27017
+      Redis__Connection: redis:6379
+      Rabbit__Host: rabbitmq
+      Rabbit__User: kluchnik
+      Rabbit__Password: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
+      Auth__PrivateKey: ${JWT_PRIVATE_KEY:?Set JWT_PRIVATE_KEY in .env}
+      Auth__Origin: ${APP_ORIGIN:-http://localhost:8080}
+      Auth__LocalHttp: "true"
+      Recovery__Key: ${RECOVERY_KEY:?Set RECOVERY_KEY in .env}
+      Smtp__Host: ${SMTP_HOST:-mail}
+      Smtp__Port: ${SMTP_PORT:-1025}
+      Smtp__From: ${SMTP_FROM:-no-reply@kluchnik.test}
+      Smtp__UseTls: ${SMTP_TLS:-false}
+      Smtp__Username: ${SMTP_USERNAME:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      EmailSettings__Address: ${EmailSettings__Address:-}
+      EmailSettings__Password: ${EmailSettings__Password:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  facility:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      args:
+        SERVICE: FacilityService
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      Auth__PublicKey: ${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY in .env}
+      Database__Host: postgres
+      Database__Name: kluchnik_facility
+      Database__Password: ${FACILITY_DB_PASSWORD:?Set FACILITY_DB_PASSWORD in .env}
+      Internal__Key: ${INTERNAL_KEY:?Set INTERNAL_KEY in .env}
+      Internal__Users: http://user:8081
+      Internal__Facilities: http://facility:8081
+      Internal__Subscriptions: http://subscription:8081
+      Internal__Chats: http://chat:8081
+      Mongo__Connection: mongodb://mongo:27017
+      Redis__Connection: redis:6379
+      Rabbit__Host: rabbitmq
+      Rabbit__User: kluchnik
+      Rabbit__Password: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  chat:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      args:
+        SERVICE: ChatService
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      Auth__PublicKey: ${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY in .env}
+      Database__Host: postgres
+      Database__Name: kluchnik_chat
+      Database__Password: ${CHAT_DB_PASSWORD:?Set CHAT_DB_PASSWORD in .env}
+      Internal__Key: ${INTERNAL_KEY:?Set INTERNAL_KEY in .env}
+      Internal__Users: http://user:8081
+      Internal__Facilities: http://facility:8081
+      Internal__Subscriptions: http://subscription:8081
+      Internal__Chats: http://chat:8081
+      Mongo__Connection: mongodb://mongo:27017
+      Redis__Connection: redis:6379
+      Rabbit__Host: rabbitmq
+      Rabbit__User: kluchnik
+      Rabbit__Password: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  subscription:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      args:
+        SERVICE: SubscriptionService
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      Auth__PublicKey: ${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY in .env}
+      Database__Host: postgres
+      Database__Name: kluchnik_subscription
+      Database__Password: ${SUBSCRIPTION_DB_PASSWORD:?Set SUBSCRIPTION_DB_PASSWORD in .env}
+      Internal__Key: ${INTERNAL_KEY:?Set INTERNAL_KEY in .env}
+      Internal__Users: http://user:8081
+      Internal__Facilities: http://facility:8081
+      Internal__Subscriptions: http://subscription:8081
+      Internal__Chats: http://chat:8081
+      Mongo__Connection: mongodb://mongo:27017
+      Redis__Connection: redis:6379
+      Rabbit__Host: rabbitmq
+      Rabbit__User: kluchnik
+      Rabbit__Password: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  gateway:
+    build:
+      context: .
+      dockerfile: infra/Gateway.Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      Auth__PublicKey: ${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY in .env}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      user:
+        condition: service_healthy
+      facility:
+        condition: service_healthy
+      chat:
+        condition: service_healthy
+      subscription:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+volumes:
+  postgres:
+  mongo:
+  redis:
+  rabbit:
+

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ApiGateway/ApiGateway.csproj" />
+    <Project Path="src/ChatService/ChatService.csproj" />
+    <Project Path="src/FacilityService/FacilityService.csproj" />
+    <Project Path="src/SubscriptionService/SubscriptionService.csproj" />
+    <Project Path="src/UserService/UserService.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kluchnik.IntegrationTests/Kluchnik.IntegrationTests.csproj" /><Project Path="tests/Kluchnik.UnitTests/Kluchnik.UnitTests.csproj" /></Folder>
+</Solution>
+

@@ -1,0 +1,33 @@
+services:
+  gateway:
+    ports: !reset []
+  user:
+    environment:
+      APP_ORIGIN: http://localhost:8080
+      Auth__Origin: http://localhost:8080
+      EmailSettings__Address: ""
+      EmailSettings__Password: ""
+      Smtp__Host: mail
+      Smtp__Port: "1025"
+      Smtp__UseTls: "false"
+      Smtp__Username: ""
+      Smtp__Password: ""
+      Smtp__From: no-reply@kluchnik.test
+    depends_on:
+      mail:
+        condition: service_started
+  integration:
+    image: mcr.microsoft.com/dotnet/sdk:11.0
+    profiles: [integration]
+    environment:
+      KLUCHNIK_INTEGRATION: isolated-compose
+      INTERNAL_KEY: ${INTERNAL_KEY:?Set INTERNAL_KEY in .env}
+      RECOVERY_KEY: ${RECOVERY_KEY:?Set RECOVERY_KEY in .env}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}
+      FACILITY_DB_PASSWORD: ${FACILITY_DB_PASSWORD:?Set FACILITY_DB_PASSWORD in .env}
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD:?Set CHAT_DB_PASSWORD in .env}
+    volumes:
+      - ./tests/Kluchnik.IntegrationTests/bin/Release/net11.0:/tests:ro
+    working_dir: /tests
+    command: ["dotnet", "vstest", "Kluchnik.IntegrationTests.dll"]
+
